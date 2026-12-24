@@ -1,0 +1,112 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meepo</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'">
+<meta property="og:title" content="Meepo"><meta property="og:description" content="Sana bir liste gönderildi · Someone sent you a list">
+<meta property="og:image" content="https://emirhan-coban.github.io/meepo/assets/icon.png">
+<link rel="icon" href="assets/icon.png"><link rel="apple-touch-icon" href="assets/icon.png"><style>
+@font-face{font-family:Brico;src:url(assets/BricolageGrotesque_800ExtraBold.ttf);font-weight:800;font-display:swap}
+@font-face{font-family:DM;src:url(assets/DMSans_400Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:DM;src:url(assets/DMSans_700Bold.ttf);font-weight:700;font-display:swap}
+html{background:#E0F6EC}
+body{font:17px/1.5 DM,-apple-system,system-ui,sans-serif;margin:0;padding:24px 16px 190px;color:#2B2150;min-height:100vh;box-sizing:border-box;background:linear-gradient(180deg,#E9E0FF,#FFE6E0 55%,#E0F6EC)}
+main{max-width:600px;margin:0 auto}
+h1{font:800 34px/1.1 Brico,system-ui,sans-serif;margin:0 0 6px;overflow-wrap:anywhere}
+header{display:flex;gap:14px;align-items:center;margin-bottom:22px}header img{width:88px;height:88px;flex:none}
+.by{color:#5E5484;margin:0}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+li.card{background:#fff;border-radius:20px;padding:16px 18px;box-shadow:0 5px 20px rgba(72,52,140,.13);overflow-wrap:anywhere}
+.t{font-weight:700;margin:0}.s{color:#5E5484;font-size:15px;margin:2px 0 0}
+a{color:#6440D6;font-weight:700}
+.go{display:inline-block;margin:10px 16px 0 0;font-size:15px}
+.stops{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.stops li{display:flex;gap:10px;align-items:baseline}
+.n{flex:none;width:26px;height:26px;border-radius:50%;background:#E4DCFF;font-weight:700;font-size:14px;display:inline-grid;place-items:center}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;font-size:15px}
+details ul,details ol{display:block;padding-left:20px;margin:8px 0;font-size:15px;list-style:revert}
+nav{position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));background:#E0F6EC}
+nav div{max-width:600px;margin:0 auto;display:grid;gap:10px;text-align:center}
+.pill{display:block;border-radius:99px;padding:14px;text-decoration:none;background:#6440D6;color:#fff;box-shadow:0 5px 16px rgba(72,52,140,.32)}
+.white{background:#fff;color:#2B2150;box-shadow:0 5px 16px rgba(72,52,140,.13)}
+[hidden]{display:none!important}
+</style></head><body><main>
+<header><img src="assets/mascot.png" alt=""><div><h1 id="name"></h1><p class="by" id="by"></p></div></header>
+<ol id="list"></ol>
+<noscript>This list needs JavaScript. / Bu liste için JavaScript gerekli.</noscript>
+</main><nav><div><a class="pill" id="open" hidden></a><a class="pill white" id="get"></a></div></nav>
+<script>
+"use strict";
+// Fill in the App Store number to send people straight to Meepo's page, e.g. "1234567890".
+const APP_ID = "";
+const tr = (navigator.language || "").toLowerCase().startsWith("tr");
+const T = tr ? {by: n => n + " paylaştı", count: n => n + " kayıt", open: "Meepo'da aç", get: "Meepo'yu ücretsiz indir", link: "Linki aç", maps: "Haritada aç",
+    ing: "Malzemeler", steps: "Yapılışı", bad: "Bu liste açılamadı", why: "Link eksik kopyalanmış olabilir. Gönderenden yeniden iste.", old: "Tarayıcın bu sayfa için eski. Listeyi Meepo'da açabilirsin."}
+  : {by: n => "Shared by " + n, count: n => n + (n === 1 ? " item" : " items"), open: "Open in Meepo", get: "Get Meepo for free", link: "Open link", maps: "Open in Maps",
+    ing: "Ingredients", steps: "Steps", bad: "This list couldn't be opened", why: "The link may have been cut short. Ask for it again.", old: "Your browser is too old for this page. You can open the list in Meepo."};
+const $ = id => document.getElementById(id);
+document.documentElement.lang = tr ? "tr" : "en";
+
+// Everything in the address was written by a stranger: it is only ever set as text, and only web links are linked.
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text).slice(0, 5000); return e; }
+function link(href, text) { const a = el("a", "go", text); a.href = href; a.rel = "noopener noreferrer nofollow"; a.target = "_blank"; return a; }
+function page(u) { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x : null; } catch { return null; } }
+function map(c, name) {
+  if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isFinite)) return null;
+  const at = c.map(x => x / 1e5).join(",");
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+  return apple ? "https://maps.apple.com/?ll=" + at + "&q=" + encodeURIComponent(String(name).slice(0, 100)) : "https://www.google.com/maps/search/?api=1&query=" + at;
+}
+async function read(text) {
+  const raw = Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const reader = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const parts = []; let size = 0;
+  for (;;) { const {done, value} = await reader.read(); if (done) break; size += value.length; if (size > 5e6) throw new Error("size"); parts.push(value); }
+  const list = JSON.parse(await new Blob(parts).text());
+  if (list.v !== 1 || !Array.isArray(list.i)) throw new Error("form");
+  return list;
+}
+function lines(title, items, ordered) {
+  const box = el("details"); box.append(el("summary", "", title));
+  const l = el(ordered ? "ol" : "ul"); items.slice(0, 200).forEach(x => l.append(el("li", "", x))); box.append(l); return box;
+}
+function card(item) {
+  const li = el("li", "card"), url = page(item.u);
+  li.append(el("p", "t", item.t));
+  const sub = [item.a, url && url.hostname.replace(/^www\./, "")].filter(Boolean).join(" · ");
+  if (sub) li.append(el("p", "s", sub));
+  if (Array.isArray(item.s)) {
+    const stops = el("ol", "stops");
+    item.s.slice(0, 100).forEach((s, i) => {
+      const row = el("li"), at = map(s.c, s.n), what = el("span");
+      if (at) { const a = link(at, s.n); a.className = ""; what.append(a); } else what.append(el("b", "", s.n));
+      if (s.a) what.append(el("span", "s", " · " + s.a));
+      row.append(el("span", "n", i + 1), what); stops.append(row);
+    });
+    li.append(stops);
+  }
+  if (Array.isArray(item.r) && item.r.length) li.append(lines(T.ing, item.r, false));
+  if (Array.isArray(item.m) && item.m.length) li.append(lines(T.steps, item.m, true));
+  const at = map(item.c, item.p || item.t);
+  if (at) li.append(link(at, T.maps));
+  if (url) li.append(link(url.href, T.link));
+  return li;
+}
+async function show() {
+  const data = location.hash.slice(1);
+  $("list").replaceChildren();
+  $("get").textContent = T.get;
+  $("get").href = APP_ID ? "https://apps.apple.com/app/id" + APP_ID : "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=Meepo";
+  $("open").textContent = T.open;
+  $("open").href = "squirl://list?d=" + encodeURIComponent(data);
+  $("open").hidden = !data;
+  try {
+    if (typeof DecompressionStream === "undefined") { $("name").textContent = "Meepo"; $("by").textContent = T.old; return; }
+    const list = await read(data);
+    $("name").textContent = document.title = String(list.n || "Meepo").slice(0, 80);
+    $("by").textContent = [list.b && T.by(String(list.b).slice(0, 40)), T.count(list.i.length)].filter(Boolean).join(" · ");
+    list.i.slice(0, 500).forEach(item => $("list").append(card(item)));
+  } catch (e) {
+    $("name").textContent = T.bad; $("by").textContent = T.why; $("open").hidden = true;
+  }
+}
+addEventListener("hashchange", show); show();
+</script></body></html>
