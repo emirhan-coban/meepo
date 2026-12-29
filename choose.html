@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meepo</title>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'">
+<meta property="og:title" content="Meepo"><meta property="og:description" content="Nereye gidelim? · Where should we go?">
+<meta property="og:image" content="https://emirhan-coban.github.io/meepo/assets/icon.png">
+<link rel="icon" href="assets/icon.png"><link rel="apple-touch-icon" href="assets/icon.png"><style>
+@font-face{font-family:Brico;src:url(assets/BricolageGrotesque_800ExtraBold.ttf);font-weight:800;font-display:swap}
+@font-face{font-family:DM;src:url(assets/DMSans_400Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:DM;src:url(assets/DMSans_700Bold.ttf);font-weight:700;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(#e9e0ff,#ffe6e0 55%,#e0f6ec);color:#2b2150;font:17px/1.45 DM,system-ui,sans-serif}
+main{max-width:510px;margin:auto;padding:32px 18px calc(24px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+img{width:76px}
+h1{font:800 32px/1.08 Brico,system-ui;margin:0;overflow-wrap:anywhere}
+p{margin:6px 0;color:#5e5484;overflow-wrap:anywhere}
+ol{list-style:none;padding:0;display:grid;gap:12px}
+li{border-radius:22px;background:white;padding:16px 18px;box-shadow:0 6px 20px #45368012;overflow-wrap:anywhere}
+li:has(:checked){box-shadow:0 0 0 3px #6440d6}
+label{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
+input[type=radio]{margin:0;flex:none;width:24px;height:24px;accent-color:#6440d6}
+b,small{display:block}
+small{color:#5e5484;font-size:15px}
+a,button{color:#6440d6;font-weight:700}
+a{display:inline-block;padding:10px 0}
+label+a{margin-left:36px}
+button{width:100%;font:700 17px/1.4 DM,system-ui;border:0;background:#6440d6;color:white;padding:15px;border-radius:30px;cursor:pointer}
+button:disabled{opacity:.48;cursor:default}
+#copy{background:white;color:#6440d6;margin-top:10px}
+#manual{width:100%;font:inherit;margin-top:12px}
+footer{text-align:center;margin-top:24px;font-size:15px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<header><img src="assets/mascot.png" alt=""><div><h1 id="title"></h1><p id="hint"></p></div></header>
+<ol id="pins" aria-labelledby="title"></ol>
+<button id="send" hidden disabled></button>
+<button id="copy" hidden disabled></button>
+<input id="manual" readonly hidden aria-label="Link">
+<p id="status" role="status"></p>
+<footer><a id="get" href="https://apps.apple.com/app/id6842610538">Meepo</a></footer>
+<noscript>JavaScript gerekli. / JavaScript required.</noscript>
+</main><script>
+"use strict";
+const tr = navigator.language.toLowerCase().startsWith("tr");
+const t = (a,b) => tr ? a : b;
+document.documentElement.lang = t("tr","en");
+const $ = id => document.getElementById(id);
+$("get").textContent = t("Meepo’yu ücretsiz indir","Get Meepo for free");
+const base = "https://emirhan-coban.github.io/meepo/choose.html#";
+function read(code) {
+  if (!/^[A-Za-z0-9_-]{1,8000}$/.test(code)) throw Error();
+  const bytes = Uint8Array.from(atob(code.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
+  const data = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+  const pins = data.places;
+  if (data.v !== 1 || !Array.isArray(pins) || (data.result === true ? pins.length !== 1 : pins.length < 2 || pins.length > 5)) throw Error();
+  if (data.by != null && typeof data.by !== "string") throw Error();
+  for (const p of pins) {
+    if (typeof p.name !== "string" || !p.name.trim() || (p.area != null && typeof p.area !== "string") ||
+        !Number.isInteger(p.lat) || !Number.isInteger(p.lon) || Math.abs(p.lat)>9000000 || Math.abs(p.lon)>18000000) throw Error();
+  }
+  return data;
+}
+function resultURL({name,area,lat,lon}) {
+  // A reply contains just the chosen pin, without the invitation or its signature.
+  const json = JSON.stringify({v:1,result:true,places:[{name,area,lat,lon}]});
+  return base + btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function render() {
+  $("pins").replaceChildren();
+  $("manual").hidden = $("send").hidden = $("copy").hidden = true;
+  $("send").disabled = $("copy").disabled = true;
+  $("status").textContent = "";
+  let data;
+  try { data = read(location.hash.slice(1)); }
+  catch {
+    $("title").textContent = t("Bağlantı açılamadı","Can’t open link");
+    $("hint").textContent = t("Arkadaşından bağlantının tamamını iste.","Ask your friend for the full link.");
+    return;
+  }
+  const result = data.result === true;
+  $("title").textContent = result ? t("Buraya gidelim!","Let’s go here!") : t("Nereye gidelim?","Where should we go?");
+  const by = data.by ? data.by.slice(0,100) + t(" önerdi. "," shared these. ") : "";
+  $("hint").textContent = result ? t("Arkadaşının seçimi","Your friend’s pick") :
+    by + t("Birini seçip arkadaşına gönder. Seçimin otomatik iletilmez.","Choose one and send it back. Your pick isn’t sent automatically.");
+  document.title = $("title").textContent + " · Meepo";
+  let reply;
+  for (const p of data.places) {
+    const li = document.createElement("li"), line = document.createElement(result ? "div" : "label");
+    if (!result) {
+      const radio = document.createElement("input");
+      radio.type = "radio"; radio.name = "choice";
+      radio.onchange = () => {
+        reply = {url:resultURL(p), text:t("Buraya gidelim! ","Let’s go here! ") + p.name};
+        $("send").disabled = $("copy").disabled = false;
+        $("status").textContent = "";
+        $("manual").hidden = true;
+      };
+      line.append(radio);
+    }
+    const text = document.createElement("span"), name = document.createElement("b");
+    name.textContent = p.name; text.append(name);
+    if (p.area) {
+      const area = document.createElement("small");
+      area.textContent = p.area; text.append(area);
+    }
+    line.append(text);
+    const map = document.createElement("a"), at = p.lat/1e5 + "," + p.lon/1e5;
+    map.textContent = t("Haritada aç ↗","View map ↗");
+    map.target = "_blank"; map.rel = "noopener noreferrer";
+    map.href = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ?
+      "https://maps.apple.com/?ll="+at+"&q="+encodeURIComponent(p.name.toWellFormed?.() ?? p.name) :
+      "https://www.google.com/maps/search/?api=1&query="+at;
+    li.append(line,map); $("pins").append(li);
+  }
+  if (result) return;
+  $("send").hidden = !navigator.share;
+  $("copy").hidden = false;
+  $("send").textContent = t("Seçimimi paylaş","Share my pick");
+  $("copy").textContent = t("Sonuç bağlantısını kopyala","Copy result link");
+  $("send").onclick = async () => {
+    try { await navigator.share(reply); }
+    catch (e) { if (e.name !== "AbortError") $("status").textContent = t("Bağlantıyı kopyalayıp gönderebilirsin.","Copy the link and send it instead."); }
+  };
+  $("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(reply.url);
+      $("status").textContent = t("Kopyalandı. Arkadaşına mesajla gönder.","Copied. Send it to your friend.");
+    } catch {
+      $("manual").value = reply.url; $("manual").hidden = false; $("manual").select();
+      $("status").textContent = t("Bağlantıyı kopyalayıp arkadaşına gönder.","Copy this link and send it to your friend.");
+    }
+  };
+}
+window.addEventListener("hashchange",render);
+render();
+</script></body></html>
